@@ -22,4 +22,8 @@ TestSiteLoader.site
 
 class Bridgetown::Test
   def site = TestSiteLoader.site
+
+  # Rack bodies arrive tagged as binary, and Nokolexbor garbles non-ASCII text
+  # (curly quotes, accents) in a binary string. The site is all UTF-8.
+  def html(request) = @document = Nokolexbor::Document.parse(request.body.dup.force_encoding(Encoding::UTF_8))
 end

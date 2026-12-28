@@ -59,6 +59,14 @@ class TestSite < Bridgetown::Test
     end
   end
 
+  describe "html" do
+    it "reads a binary response body as UTF-8" do
+      html Struct.new(:body).new(%(<img alt="Buddha’s feet"><p>Kyūshū</p>).b.freeze)
+      expect(document.query_selector("img")["alt"]).must_equal "Buddha’s feet"
+      expect(document.query_selector("p").text).must_equal "Kyūshū"
+    end
+  end
+
   describe "helpers" do
     def view = Bridgetown::ERBView.new(site.collections.posts.resources.first)
 
