@@ -512,20 +512,16 @@ class TestSite < Bridgetown::Test
       hrefs.each { expect(File.file?(output(_1))).must_equal true, "missing tag page for #{_1}" }
     end
 
-    it "builds a tag page for each tag on enough posts, listing exactly those posts, and no others" do
+    it "builds a tag page for every tag, listing exactly those posts, and no others" do
       by_tag = site.collections.posts.resources.flat_map { |post| Array(post.data.tags).map { [_1.to_s.downcase.strip, post] } }
                    .group_by(&:first).transform_values { _1.map(&:last) }
       by_tag.each do |tag, posts|
         path = "/tags/#{Bridgetown::Utils.slugify(tag, mode: site.config.slugify_mode)}/"
-        if posts.size >= TagPages::MIN_POSTS
-          html get path
-          expect(document.query_selector_all(".stream > *").size).must_equal posts.size, path
-        else
-          expect(File.exist?(output(path))).must_equal false, "#{path} has only #{posts.size} posts"
-        end
+        html get path
+        expect(document.query_selector_all(".stream > *").size).must_equal posts.size, path
       end
       built = Dir[File.expand_path("../output/tags/*/index.html", __dir__)].size
-      expect(built).must_equal by_tag.count { _2.size >= TagPages::MIN_POSTS }
+      expect(built).must_equal by_tag.size
     end
 
     it "post meta links only tags that have a page" do
@@ -537,6 +533,21 @@ class TestSite < Bridgetown::Test
       expect(html.scan(%r{href="/tags/[^"]*"})).must_equal [%(href="/tags/rails/")]
       expect(html).must_include "#never-used"
       expect(html).must_include "#!!!"
+    end
+
+    it "every tag on every post is a link" do
+      TagPages.prune!(site) # normally a pre_render hook; the test site is not rendered
+      tags = site.collections.posts.resources.flat_map { |post| PostMeta.new(resource: post).tags }
+      expect(tags).wont_be_empty
+      expect(tags.select { |_tag, href| href.nil? }.map(&:first).uniq).must_equal []
+    end
+
+    it "the footer has a copyright notice and the feed; Mastodon is only a rel=me link in the head" do
+      html get "/"
+      footer = document.query_selector(".site-footer")
+      expect(footer.text.strip.gsub(/\s+/, " ")).must_equal "\u00a9 2003\u2013#{Time.now.year} Jordan Brock \u00b7 Feed"
+      expect(footer.query_selector_all("a").map { _1["href"] }).must_equal ["/atom.xml"]
+      expect(document.query_selector("head link[rel='me']")["href"]).must_equal "https://brocks.social/@jordan"
     end
 
     it "sitemap lists the static pages, the tag pages and each post at its linked URL" do
