@@ -28,7 +28,7 @@ The front matter decides the type (or set `type:` explicitly):
 - **Note**: no front matter needed.
 - **Link**: `link`, optional `title` (otherwise the link's domain). Optionally `preview`, a mapping of `title`, `description`, `site` and `image` (a path under `src/photos/`, like a photo's): the link's sharing preview, shown in the card. The posting page fills it in.
 - **Photo**: `image`, a path under `src/photos/` (e.g. `2026/beach.jpg`), plus `alt`. The body is the caption.
-- **Album**: `photos`, a list of `image`, `alt` and optional `caption` (alt falls back to the caption; one of them is required); optional `title`; the body is the intro. The first photo is the cover. Use either `image` or `photos`, not both.
+- **Album**: `photos`, a list of `image`, `alt` and optional `caption` (alt falls back to the caption; one of them is required); optional `title`; the body is the intro. Photos are arranged as a mosaic, in order. Two more optional settings per photo: `large: true` favours it with a big tile (if no photo has it, every fifth one is big), and `focus: "50% 20%"` (across, down) is the point kept in view if its tile crops it. Use either `image` or `photos`, not both.
 
 Photos are resized into WebP and JPEG sizes at build time; originals in `src/photos/` are never published. A photo with GPS data fails the build: run `bin/bridgetown photos:strip` first.
 

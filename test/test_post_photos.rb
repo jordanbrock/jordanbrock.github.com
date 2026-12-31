@@ -24,12 +24,30 @@ class TestPostPhotos < Minitest::Test
 
   def test_album_entries_are_numbered_from_one_with_stripped_values
     post = album({ "image" => " 2026/a.jpg ", "alt" => " A ", "caption" => " Cap " }, { "image" => "2026/b.jpg", "alt" => "B" })
-    assert_equal [{ image: "2026/a.jpg", alt: "A", caption: "Cap", index: 1 },
-                  { image: "2026/b.jpg", alt: "B", caption: nil, index: 2 }], PostPhotos.for(post)
+    assert_equal [{ image: "2026/a.jpg", alt: "A", caption: "Cap", index: 1, large: false, focus: nil },
+                  { image: "2026/b.jpg", alt: "B", caption: nil, index: 2, large: false, focus: nil }], PostPhotos.for(post)
   end
 
   def test_alt_falls_back_to_caption
     assert_equal "Cap", PostPhotos.for(album({ "image" => "2026/a.jpg", "caption" => "Cap" })).first[:alt]
+  end
+
+  def test_large_and_focus
+    entry = PostPhotos.for(album({ "image" => "a.jpg", "alt" => "A", "large" => true, "focus" => " 50%  20.5% " })).first
+    assert_equal true, entry[:large]
+    assert_equal "50% 20.5%", entry[:focus]
+  end
+
+  def test_bad_focus_names_the_post_and_position
+    ["top", "50%", "50% 120%", "-1% 5%", "50 20", "1% 2%; color: red"].each do |focus|
+      err = assert_raises(ArgumentError, focus) { PostPhotos.for(album({ "image" => "a.jpg", "alt" => "A", "focus" => focus })) }
+      assert_includes err.message, %(Album photo focus must be two percentages like "50% 20%" (in _posts/2026-11-07-x.md, photo 1))
+    end
+  end
+
+  def test_large_must_be_true_or_false
+    err = assert_raises(ArgumentError) { PostPhotos.for(album({ "image" => "a.jpg", "alt" => "A", "large" => "yes" })) }
+    assert_includes err.message, "Album photo large must be true or false (in _posts/2026-11-07-x.md, photo 1)"
   end
 
   def test_symbol_keys_work

@@ -1,9 +1,13 @@
-# The photos a post shows, as entries { image:, alt:, caption:, index: }:
+# The photos a post shows, as entries { image:, alt:, caption:, index: }, plus
+# large: and focus: (how the mosaic shows it) for an album's:
 # one for a photo post (index nil), one per listed photo for an album
 # (index from 1, alt falling back to the caption), none for other types.
 # (link posts' preview images come from previews, not for).
 # Plain functions of the resource, so they can be unit-tested with stubs.
 module PostPhotos
+  PERCENT = /(?:100(?:\.0+)?|\d{1,2}(?:\.\d+)?)%/
+  FOCUS = /\A(#{PERCENT})\s+(#{PERCENT})\z/
+
   def self.for(resource)
     case PostType.for_resource(resource)
     when "photo"
@@ -61,8 +65,26 @@ module PostPhotos
       raise ArgumentError, "Album photo has no image #{where(resource, entry)}" if image.empty?
       raise ArgumentError, "Album photo needs alt text or a caption #{where(resource, entry)}" if alt.empty?
 
-      { image:, alt:, caption: (caption unless caption.empty?), index: }
+      { image:, alt:, caption: (caption unless caption.empty?), index:,
+        large: large(fields["large"], resource, entry), focus: focus(fields["focus"], resource, entry) }
     end
   end
-  private_class_method :album
+
+  def self.large(value, resource, entry)
+    return value == true if [true, false, nil].include?(value)
+
+    raise ArgumentError, "Album photo large must be true or false #{where(resource, entry)}"
+  end
+
+  # The point kept in view when a tile crops the photo, as a CSS
+  # object-position ("across% down%"), or nil for the centre.
+  def self.focus(value, resource, entry)
+    value = value.to_s.strip
+    return if value.empty?
+
+    match = FOCUS.match(value) or
+      raise ArgumentError, %(Album photo focus must be two percentages like "50% 20%" #{where(resource, entry)})
+    match.captures.join(" ")
+  end
+  private_class_method :album, :large, :focus
 end
