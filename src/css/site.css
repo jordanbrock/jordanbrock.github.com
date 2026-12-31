@@ -70,7 +70,7 @@ table { display: block; overflow-x: auto; }
 
 /* Portrait shots are capped to the viewport; the figure shrinks to the image
    so the caption stays aligned with its left edge. Album photos and covers
-   follow the same rules. */
+   follow the same rules when an album has only one photo. */
 .photo figure, .album > figure, .album__cover { display: block; margin: 0 auto; width: fit-content; max-width: 100%; }
 .photo img, .album > figure img, .album__cover img { display: block; width: auto; max-width: 100%; max-height: 85vh; height: auto; }
 .photo figcaption, .album > figure > figcaption { font: 0.8125rem/1.5 var(--sans); color: var(--ink-2); margin-top: 0.5rem; }
@@ -82,18 +82,49 @@ table { display: block; overflow-x: auto; }
 .stream .photo img, .album__cover img { width: 100%; max-height: min(125cqw, 85vh); object-fit: cover; }
 
 .lightbox { display: block; cursor: zoom-in; }
-.lightbox-dialog { border: 0; padding: 0; margin: auto; background: none; max-width: 100vw; max-height: 100dvh; overflow: visible; }
-.lightbox-dialog::backdrop { background: rgb(0 0 0 / 0.9); }
-.lightbox-dialog img { display: block; width: auto; height: auto; max-width: 100vw; max-height: 100dvh; cursor: zoom-out; }
-.lightbox-dialog button { position: fixed; top: 0.75rem; right: 0.75rem; border: 0; border-radius: 999px;
-                          padding: 0.4rem 0.8rem; background: rgb(0 0 0 / 0.6); color: #fff; font: 0.8125rem var(--sans); cursor: pointer; }
+.lightbox-dialog { border: 0; padding: 0; margin: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none;
+                   background: rgb(0 0 0 / 0.9); color: #fff; overflow: hidden; }
+.lightbox-dialog[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+html:has(.lightbox-dialog[open]) { overflow: hidden; scrollbar-gutter: stable; } /* the page stays put behind it */
+.lightbox-dialog::backdrop { background: none; }
+.lightbox-dialog picture { min-height: 0; }
+.lightbox-dialog img { display: block; width: 100%; height: 100%; object-fit: contain; cursor: zoom-out; }
+.lightbox-bar { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.5rem;
+                padding: 0.6rem 1rem calc(0.6rem + env(safe-area-inset-bottom)); font: 0.8125rem/1.4 var(--sans); }
+.lightbox-bar p { flex: 1 0 100%; margin: 0; max-height: 30dvh; overflow-y: auto; overflow-wrap: anywhere; }
+@media (min-width: 36rem) { .lightbox-bar p { flex: 1; } }
+.lightbox-bar button { border: 0; border-radius: 999px; padding: 0.45rem 0.9rem; background: rgb(255 255 255 / 0.18); color: #fff;
+                       font: inherit; cursor: pointer; }
 
 .album .col { margin-bottom: 1rem; }
-.album > figure + figure { margin-top: 2.5rem; }
-/* Column count must match Posts::Album::STRIP_COUNT and STRIP_SIZES. */
-.album__strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; margin-top: 0.5rem; }
-.album__strip a { position: relative; display: block; }
-.album__strip img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+
+/* An album's photos, arranged by plugins/mosaic.rb: 6 columns of square units,
+   12 from 44rem (Mosaic::SLIM, WIDE and sizes must match). The aspect ratio
+   reserves the height, so nothing moves as photos load. */
+.mosaic { display: grid; gap: 4px; grid-template: repeat(var(--slim-rows), minmax(0, 1fr)) / repeat(6, minmax(0, 1fr));
+          aspect-ratio: 6 / var(--slim-rows); }
+.mosaic > * { grid-area: var(--slim); position: relative; display: block; margin: 0; overflow: hidden; border-radius: 4px; background: var(--card); }
+@media (min-width: 44rem) {
+  .mosaic { grid-template: repeat(var(--wide-rows), minmax(0, 1fr)) / repeat(12, minmax(0, 1fr)); aspect-ratio: 12 / var(--wide-rows); }
+  .mosaic > * { grid-area: var(--wide); }
+}
+/* Wider than .wrap, and centred on it (Posts::Album::PAGE_WIDTH). */
+.mosaic--page { --width: min(100vw - 1.5rem, 84rem); width: var(--width); margin-left: calc(50% - var(--width) / 2); }
+.mosaic__link, .mosaic picture { display: block; height: 100%; }
+.mosaic__link { cursor: zoom-in; }
+.mosaic img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: var(--focus, 50% 50%); }
+.mosaic > :focus-visible, .mosaic > :has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; z-index: 1; }
+.mosaic__link:focus-visible { outline: none; } /* its figure shows the outline */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .mosaic img { transition: transform 0.5s ease; }
+  .mosaic > :hover img { transform: scale(1.03); }
+}
+/* Captions show in the viewer (src/js/lightbox.js); on the tile only without JavaScript. */
+.mosaic figcaption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (scripting: none) {
+  .mosaic figcaption { inset: auto 0 0; width: auto; height: auto; clip-path: none; padding: 0.3rem 0.5rem;
+                       background: rgb(0 0 0 / 0.6); color: #fff; font: 0.75rem/1.4 var(--sans); }
+}
 .album__more { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
                background: rgb(0 0 0 / 0.6); color: #fff; font: 500 1.25rem var(--sans); }
 
