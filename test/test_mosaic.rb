@@ -1,0 +1,54 @@
+require "minitest/autorun"
+require_relative "../plugins/mosaic"
+
+class TestMosaic < Minitest::Test
+  RATIOS = [2 / 3r, 2 / 3r, 2 / 3r, 1.5, 1.5, 1.5, 4 / 3r, 0.75, 1, 16 / 9r, 2.39].map(&:to_f)
+
+  # Every cell of the cols x height grid is covered by exactly one tile.
+  def assert_gapless(layout, cols)
+    cells = layout.tiles.flat_map { |t| (t.x...t.x + t.w).to_a.product((t.y...t.y + t.h).to_a) }
+    assert_equal (0...cols).to_a.product((0...layout.height).to_a).sort, cells.sort
+  end
+
+  def test_every_album_size_is_gapless_and_barely_cropped
+    random = Random.new(1)
+    (2..25).each do |n|
+      ratios = Array.new(n) { RATIOS.sample(random:) }
+      [12, 6].each do |cols|
+        layout = Mosaic.arrange(ratios, cols:, large: Mosaic.default_large(n))
+        assert_equal n, layout.tiles.size
+        assert_gapless layout, cols
+        assert layout.tiles.all? { _1.w >= 2 }
+        ratios.zip(layout.tiles) { |r, t| assert_operator Mosaic.shown(r, t), :>=, 0.6 }
+      end
+    end
+  end
+
+  def test_awkward_albums_are_still_gapless
+    [[2.39] * 7, [2 / 3.0] * 7, [6.0, 0.2, 6.0], [0.1], [10.0]].each do |ratios|
+      [12, 6].each { |cols| assert_gapless Mosaic.arrange(ratios, cols:, large: [ratios.size - 1]), cols }
+    end
+  end
+
+  def test_photos_stay_in_order # each tile starts no higher than the one before
+    ys = Mosaic.arrange([1.5, 0.67, 1.5, 1.5, 0.67, 0.67, 1.5], cols: 12, large: [0]).tiles.map(&:y)
+    assert_equal ys.sort, ys
+  end
+
+  def test_a_large_photo_gets_a_bigger_tile
+    area = ->(large) { Mosaic.arrange([1.5] * 8, cols: 12, large:).tiles[3].then { _1.w * _1.h } }
+    assert_operator area.([3]), :>, area.([])
+  end
+
+  def test_same_input_same_layout
+    ratios = [1.5, 0.67, 1.0, 1.5, 0.67]
+    assert_equal Mosaic.arrange(ratios, cols: 12, large: [0]), Mosaic.arrange(ratios, cols: 12, large: [0])
+  end
+
+  def test_default_large_is_every_fifth_but_never_the_last
+    assert_equal [0], Mosaic.default_large(6)
+    assert_equal [0, 5], Mosaic.default_large(7)
+    assert_equal [0, 5, 10], Mosaic.default_large(12)
+    assert_equal [], Mosaic.default_large(1)
+  end
+end
