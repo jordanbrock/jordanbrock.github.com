@@ -21,7 +21,8 @@ class TestMosaic < Minitest::Test
       assert_equal n, layout.tiles.size
       assert_gapless layout, cols
       assert layout.tiles.all? { _1.w >= 2 }
-      ratios.zip(layout.tiles) { |r, t| assert_operator Mosaic.shown(r, t), :>=, 0.6 }
+      ratios.zip(layout.tiles) { |r, t| assert_operator Mosaic.shown(r, t), :>=, Mosaic::MIN_SHOWN }
+      assert layout.tiles.any? { _1.w < cols }, "#{n} photos were just stacked" if n > 4
     end
   end
 
@@ -29,6 +30,17 @@ class TestMosaic < Minitest::Test
     [[2.39] * 7, [2 / 3.0] * 7, [6.0, 0.2, 6.0], [0.1], [10.0]].each do |ratios|
       [12, 6].each { |cols| assert_gapless Mosaic.arrange(ratios, cols:, large: [ratios.size - 1]), cols }
     end
+  end
+
+  # Everyday photos and one panorama, for which no single arrangement works.
+  def test_an_album_that_cannot_be_packed_whole_is_still_a_mosaic
+    p, l = 2 / 3.0, 1.5
+    ratios = [4 / 3.0, l, p, p, l, p, p, 4 / 3.0, p, l, l, p, l, p, 2.39, p, p, l, p, l, 1.0, 1.0, p, p, p]
+    layout = Mosaic.arrange(ratios, cols: 12, large: Mosaic.default_large(25))
+    assert_gapless layout, 12
+    assert_equal 25, layout.tiles.size
+    assert_operator layout.height, :<, 50
+    ratios.zip(layout.tiles) { |r, t| assert_operator Mosaic.shown(r, t), :>=, 0.6 }
   end
 
   def test_photos_stay_in_order # each tile starts no higher than the one before

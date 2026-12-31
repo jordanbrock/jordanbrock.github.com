@@ -24,10 +24,10 @@ module Mosaic
 
   # The photos in order, one tile each. large: indexes of photos to favour with
   # a big tile. Never fails: if nothing fits it gives up on large tiles, then
-  # crops more, then stacks the photos full width.
+  # crops more, then arranges the album as two halves, one above the other.
   def self.arrange(ratios, cols:, large: [])
     pack(ratios, cols, large, MIN_SHOWN) || pack(ratios, cols, [], MIN_SHOWN) ||
-      pack(ratios, cols, [], LOOSE_SHOWN) || stack(ratios, cols)
+      pack(ratios, cols, [], LOOSE_SHOWN) || halves(ratios, cols, large)
   end
 
   # Every fifth photo from the first; not the last, which has to fill whatever
@@ -99,14 +99,20 @@ module Mosaic
     states.each_with_index.min_by(BEAM) { |(_, (cost, _)), found| [cost, found] }.to_h(&:first)
   end
 
-  def self.stack(ratios, cols)
-    y = 0
-    tiles = ratios.map do |ratio|
-      tile = Tile.new(x: 0, y:, w: cols, h: [(cols / ratio).round, 1].max)
-      y += tile.h
-      tile
-    end
-    Layout.new(tiles:, height: y)
+  # Two flat-bottomed mosaics, one above the other, are still gapless. A photo
+  # on its own that fits no tile shape gets the full width.
+  def self.halves(ratios, cols, large)
+    return full_width(ratios.first, cols) if ratios.one?
+
+    half = ratios.size / 2
+    top = arrange(ratios.first(half), cols:, large: large.select { _1 < half })
+    bottom = arrange(ratios.drop(half), cols:, large: large.select { _1 >= half }.map { _1 - half })
+    Layout.new(tiles: top.tiles + bottom.tiles.map { _1.with(y: _1.y + top.height) }, height: top.height + bottom.height)
   end
-  private_class_method :pack, :options_for, :place, :cheapest, :stack
+
+  def self.full_width(ratio, cols)
+    tile = Tile.new(x: 0, y: 0, w: cols, h: [(cols / ratio).round, 1].max)
+    Layout.new(tiles: [tile], height: tile.h)
+  end
+  private_class_method :pack, :options_for, :place, :cheapest, :halves, :full_width
 end

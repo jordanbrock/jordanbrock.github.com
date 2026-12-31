@@ -5,7 +5,7 @@
 // Without JavaScript, or with a modifier key held, the links work as links.
 (() => {
   const SWIPE = 50; // px
-  let viewer = null; // { photos, at, show, move, focus } while open
+  let viewer = null; // { photos, at, show, move } while open
 
   const make = (tag, props = {}) => Object.assign(document.createElement(tag), props);
 
@@ -23,7 +23,7 @@
     dialog.append(make("picture"), bar);
 
     const move = (by) => { if (photos.length > 1) show(viewer.at + by); };
-    viewer = { photos, at: 0, show, move, focus: () => close.focus() };
+    viewer = { photos, at: 0, show, move };
     show(photos.indexOf(link));
 
     function show(index) {
@@ -68,6 +68,12 @@
       if (!event.target.closest(".lightbox-bar") && event.timeStamp > ignoreUntil) dialog.close();
     });
 
+    // Going to #photo-N as the page loads can take focus from the viewer after
+    // it opens. Put it back, so screen readers and Tab stay in the viewer.
+    dialog.addEventListener("focusout", () => setTimeout(() => {
+      if (dialog.open && document.activeElement === document.body) close.focus();
+    }));
+
     dialog.addEventListener("close", () => {
       const last = photos[viewer.at];
       viewer = null;
@@ -86,7 +92,7 @@
     open(link);
   });
 
-  // On the document, not the dialog: focus isn't always inside it (see below).
+  // On the document, not the dialog: focus can briefly be outside it.
   document.addEventListener("keydown", (event) => {
     if (!viewer || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (event.key === "ArrowLeft") viewer.move(-1);
@@ -102,8 +108,4 @@
   }
   window.addEventListener("hashchange", openFromHash);
   openFromHash();
-  // Going to #photo-N as the page loads takes focus from the viewer; put it back.
-  window.addEventListener("load", () => setTimeout(() => {
-    if (viewer && document.activeElement === document.body) viewer.focus();
-  }));
 })();
