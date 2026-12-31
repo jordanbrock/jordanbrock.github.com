@@ -136,6 +136,11 @@ class TestSite < Bridgetown::Test
     PostType.posts(site.collections.posts.resources, type).first or skip("no #{type} posts")
   end
 
+  def stream_page(post) # the home page, or the older page newer posts have pushed it to
+    page = PostType.posts(site.collections.posts.resources).index(post) / 10 + 1 # per_page in src/index.erb
+    page == 1 ? "/" : "/page#{page}/"
+  end
+
   describe "layout" do
     it "has the masthead and nav" do
       html get "/"
@@ -180,8 +185,7 @@ class TestSite < Bridgetown::Test
     end
 
     it "articles in the stream show a summary and keep-reading link" do
-      first_of("article")
-      html get "/"
+      html get stream_page(first_of("article"))
       article = document.query_selector(".stream > .article")
       expect(article).wont_be_nil
       expect(article.query_selector(".more")).wont_be_nil
@@ -307,17 +311,16 @@ class TestSite < Bridgetown::Test
     end
 
     it "photos lazy-load in the stream" do
-      first_of("photo")
-      html get "/"
+      html get stream_page(first_of("photo"))
       img = document.query_selector(".stream .photo picture img")
       expect(img["loading"]).must_equal "lazy"
     end
 
     it "stream photos link to their post for the lightbox; the photo page has no link" do
       post = first_of("photo")
-      html get "/"
+      html get stream_page(post)
       link = document.query_selector(".stream .photo figure > a.lightbox")
-      expect(link["href"]).must_equal PostUrl.for(post) # the home page's first photo is the newest
+      expect(link["href"]).must_equal PostUrl.for(post) # the first photo on its page is the newest
       expect(link.query_selector("picture img")).wont_be_nil
       expect(document.query_selector("script[src='/js/lightbox.js'][defer]")).wont_be_nil
       expect(File.file?(File.expand_path("../output/js/lightbox.js", __dir__))).must_equal true
@@ -386,10 +389,9 @@ class TestSite < Bridgetown::Test
 
     it "the stream shows a mosaic of up to five; the last tile links to the first hidden photo" do
       post = first_of("album")
-      skip("newest album is not on page 1") unless PostType.posts(site.collections.posts.resources).first(10).include?(post)
       photos = PostPhotos.for(post)
       url = PostUrl.for(post)
-      html get "/"
+      html get stream_page(post)
       album = document.query_selector(".stream > .album")
       expect(album).wont_be_nil
       title = PostType.title(post)
