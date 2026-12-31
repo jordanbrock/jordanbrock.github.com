@@ -45,6 +45,12 @@ class TestMosaic < Minitest::Test
     assert_equal Mosaic.arrange(ratios, cols: 12, large: [0]), Mosaic.arrange(ratios, cols: 12, large: [0])
   end
 
+  def test_sizes_allow_for_a_cropped_photo_being_wider_than_its_tile
+    square = Mosaic::Tile.new(x: 0, y: 0, w: 4, h: 4)
+    full = Mosaic::Tile.new(x: 0, y: 0, w: 6, h: 4)
+    assert_equal "(min-width: 44rem) calc(W * 0.5), calc(W * 1.0)", Mosaic.sizes(1.5, wide: square, slim: full, width: "W")
+  end
+
   def test_default_large_is_every_fifth_but_never_the_last
     assert_equal [0], Mosaic.default_large(6)
     assert_equal [0, 5], Mosaic.default_large(7)

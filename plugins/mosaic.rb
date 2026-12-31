@@ -40,6 +40,13 @@ module Mosaic
     [shape / ratio, ratio / shape].min
   end
 
+  # The sizes attribute for a photo in a mosaic of the given CSS width. A photo
+  # cropped at the sides is drawn wider than its tile.
+  def self.sizes(ratio, wide:, slim:, width:)
+    part = ->(tile, cols) { "calc(#{width} * #{([tile.w, tile.h * ratio].max.to_f / cols).round(3)})" }
+    "(min-width: 44rem) #{part.(wide, WIDE)}, #{part.(slim, SLIM)}"
+  end
+
   # Beam search. Each photo goes in the highest, then leftmost, gap, so order
   # is kept and holes can't occur. A state is a skyline (the height filled so
   # far in each column) with the cheapest way found to reach it. Returns nil if

@@ -151,29 +151,25 @@ class TestSite < Bridgetown::Test
   end
 
   describe "post types on the home page" do
-    it "album helpers pick the cover, a strip of up to four, and the hidden count" do
-      stub = lambda do |n|
-        photos = (1..n).map { { "image" => "2026/a#{_1}.jpg", "alt" => "A#{_1}" } }
+    it "album helpers pick the stream's five tiles and the hidden count" do
+      { 2 => [2, 0], 3 => [3, 0], 5 => [5, 0], 6 => [5, 1], 7 => [5, 2] }.each do |count, (tiles, more)|
+        photos = (1..count).map { { "image" => "2026/a#{_1}.jpg", "alt" => "A#{_1}" } }
+        stub = Struct.new(:model, :relative_path).new(Struct.new(:attributes).new({ "photos" => photos }), "_posts/x.md")
+        album = Posts::Album.new(resource: stub, mode: :summary)
+        expect(album.tiles.size).must_equal tiles
+        expect(album.more).must_equal more
+        expect(Posts::Album.new(resource: stub, mode: :full).tiles.size).must_equal count
+      end
+    end
+
+    it "album photos marked large replace the default ones on the page; the stream favours the first" do
+      stub = lambda do |*large|
+        photos = (0..7).map { { "image" => "2026/a#{_1}.jpg", "alt" => "A", "large" => large.include?(_1) } }
         Struct.new(:model, :relative_path).new(Struct.new(:attributes).new({ "photos" => photos }), "_posts/x.md")
       end
-      one = Posts::Album.new(resource: stub.call(1), mode: :summary)
-      expect(one.cover[:index]).must_equal 1
-      expect(one.strip).must_equal []
-      expect(one.more).must_equal 0
-      seven = Posts::Album.new(resource: stub.call(7), mode: :summary)
-      expect(seven.strip.map { _1[:index] }).must_equal [2, 3, 4, 5]
-      expect(seven.more).must_equal 2
-      expect(Posts::Album.new(resource: stub.call(5), mode: :summary).more).must_equal 0
-      two = Posts::Album.new(resource: stub.call(2), mode: :summary)
-      expect(two.strip.size).must_equal 1
-      expect(two.more).must_equal 0
-      expect(Posts::Album.new(resource: stub.call(6), mode: :summary).more).must_equal 1
-      expect(PostPhotos.anchor(seven.strip_target(3))).must_equal "#photo-6"
-      expect(seven.strip_label(3)).must_include "(and 2 more)"
-      expect(seven.strip_label(0)).must_be_nil
-      five = Posts::Album.new(resource: stub.call(5), mode: :summary)
-      expect(PostPhotos.anchor(five.strip_target(3))).must_equal "#photo-5"
-      expect(five.strip_label(3)).must_be_nil
+      expect(Posts::Album.new(resource: stub.call(2, 4), mode: :full).large).must_equal [2, 4]
+      expect(Posts::Album.new(resource: stub.call, mode: :full).large).must_equal [0, 5]
+      expect(Posts::Album.new(resource: stub.call(2, 4), mode: :summary).large).must_equal [0]
     end
 
     it "renders each type with its own class" do
@@ -372,18 +368,23 @@ class TestSite < Bridgetown::Test
       html get PostUrl.for(post)
       h1 = document.query_selector(".album h1")
       title.empty? ? expect(h1).must_be_nil : expect(h1.text).must_equal(title)
-      figures = document.query_selector_all(".album > figure")
+      figures = document.query_selector_all(".album .mosaic--page > figure")
       expect(figures.map { _1["id"] }).must_equal photos.map { "photo-#{_1[:index]}" }
       expect(figures.map { _1.query_selector("img")["alt"] }).must_equal photos.map { _1[:alt] }
       photos.zip(figures).each do |photo, fig|
         caption = fig.query_selector("figcaption")
         photo[:caption] ? expect(caption.text).must_equal(photo[:caption]) : expect(caption).must_be_nil
       end
+      photos.zip(figures).each do |photo, fig|
+        info = site.data.photos[photo[:image]]
+        expect(fig.query_selector("a.mosaic__link")["href"]).must_equal "/photos/#{info[:base]}-#{info[:widths].max}.jpg"
+        expect(fig["style"]).must_match(%r{--wide:\d+/\d+/span \d+/span \d+;--slim:\d+/\d+/span \d+/span \d+})
+      end
       expect(figures.first.query_selector("img")["loading"]).must_be_nil
       figures.drop(1).each { expect(_1.query_selector("img")["loading"]).must_equal "lazy" }
     end
 
-    it "the stream shows the cover and a strip of up to four; the last tile links to the first hidden photo" do
+    it "the stream shows a mosaic of up to five; the last tile links to the first hidden photo" do
       post = first_of("album")
       skip("newest album is not on page 1") unless PostType.posts(site.collections.posts.resources).first(10).include?(post)
       photos = PostPhotos.for(post)
@@ -394,19 +395,19 @@ class TestSite < Bridgetown::Test
       title = PostType.title(post)
       link = album.query_selector("h2 a")
       title.empty? ? expect(link).must_be_nil : (expect(link["href"]).must_equal(url); expect(link.text).must_equal(title))
-      expect(album.query_selector(".album__cover")["href"]).must_equal url
-      expect(album.query_selector(".album__cover img")["alt"]).must_equal photos.first[:alt]
 
-      strip = photos[1, 4].to_a
-      hidden = photos.size > 5
-      hrefs = strip.map { "#{url}#photo-#{_1[:index]}" }
-      hrefs[-1] = "#{url}#photo-6" if hidden
-      tiles = album.query_selector_all(".album__strip a")
+      shown = photos.first(5)
+      hidden = photos.size - shown.size
+      hrefs = shown.map { "#{url}#photo-#{_1[:index]}" }
+      hrefs[-1] = "#{url}#photo-6" if hidden.positive?
+      tiles = album.query_selector_all(".mosaic > a")
       expect(tiles.map { _1["href"] }).must_equal hrefs
-      labels = tiles.map { _1["aria-label"] }
-      expect(labels).must_equal(Array.new(strip.size) { |i| hidden && i == strip.size - 1 ? "#{strip.last[:alt]} (and #{photos.size - 5} more)" : nil })
+      expect(tiles.map { _1.query_selector("img")["alt"] }).must_equal shown.map { _1[:alt] }
+      labels = Array.new(shown.size)
+      labels[-1] = "#{shown.last[:alt]} (and #{hidden} more)" if hidden.positive?
+      expect(tiles.map { _1["aria-label"] }).must_equal labels
       more = album.query_selector(".album__more")
-      hidden ? expect(more.text).must_equal("+#{photos.size - 5}") : expect(more).must_be_nil
+      hidden.positive? ? expect(more.text).must_equal("+#{hidden}") : expect(more).must_be_nil
     end
 
     it "/photos/ links each album photo to its anchor" do

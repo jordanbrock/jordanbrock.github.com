@@ -12,21 +12,29 @@
       <div class="prose"><%= @resource.content %></div>
     <% end %>
   </div>
-  <% if full? %>
-    <% photos.each do |photo| %>
-      <figure id="<%= anchor_id(photo) %>">
-        <%= render Picture.new(image: photo[:image], alt: photo[:alt], eager: photo[:index] == 1) %>
-        <% if photo[:caption] %><figcaption><%= photo[:caption] %></figcaption><% end %>
-      </figure>
-    <% end %>
+  <% if photos.one? && full? %>
+    <% photo = photos.first %>
+    <figure id="<%= anchor_id(photo) %>">
+      <%= render Picture.new(image: photo[:image], alt: photo[:alt], eager: true) %>
+      <% if photo[:caption] %><figcaption><%= photo[:caption] %></figcaption><% end %>
+    </figure>
+  <% elsif photos.one? %>
+    <a class="album__cover" href="<%= url %>"><%= render Picture.new(image: photos.first[:image], alt: photos.first[:alt]) %></a>
+  <% elsif full? %>
+    <div class="mosaic mosaic--page" style="<%= mosaic_style %>">
+      <% tiles.each_with_index do |photo, i| %>
+        <figure id="<%= anchor_id(photo) %>" style="<%= tile_style(i) %>">
+          <%# Opens the viewer (src/js/lightbox.js); without JavaScript, the whole photo. %>
+          <a class="mosaic__link" href="<%= largest_jpeg(photo) %>" aria-haspopup="dialog"><%= render picture(i) %></a>
+          <% if photo[:caption] %><figcaption><%= photo[:caption] %></figcaption><% end %>
+        </figure>
+      <% end %>
+    </div>
   <% else %>
-    <a class="album__cover" href="<%= url %>"><%= render Picture.new(image: cover[:image], alt: cover[:alt]) %></a>
-    <% if strip.any? %>
-      <div class="album__strip">
-        <% strip.each_with_index do |photo, i| %>
-          <a href="<%= strip_href(i) %>"<% if strip_label(i) %> aria-label="<%= strip_label(i) %>"<% end %>><%= render Picture.new(image: photo[:image], alt: photo[:alt], sizes: STRIP_SIZES) %><% if last_with_more?(i) %><span class="album__more" aria-hidden="true">+<%= more %></span><% end %></a>
-        <% end %>
-      </div>
-    <% end %>
+    <div class="mosaic" style="<%= mosaic_style %>">
+      <% tiles.each_index do |i| %>
+        <a href="<%= href(i) %>" style="<%= tile_style(i) %>"<% if label(i) %> aria-label="<%= label(i) %>"<% end %>><%= render picture(i) %><% if last_with_more?(i) %><span class="album__more" aria-hidden="true">+<%= more %></span><% end %></a>
+      <% end %>
+    </div>
   <% end %>
 </article>
