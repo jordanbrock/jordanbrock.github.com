@@ -82,11 +82,18 @@ table { display: block; overflow-x: auto; }
 .stream .photo img, .album__cover img { width: 100%; max-height: min(125cqw, 85vh); object-fit: cover; }
 
 .lightbox { display: block; cursor: zoom-in; }
-.lightbox-dialog { border: 0; padding: 0; margin: auto; background: none; max-width: 100vw; max-height: 100dvh; overflow: visible; }
-.lightbox-dialog::backdrop { background: rgb(0 0 0 / 0.9); }
-.lightbox-dialog img { display: block; width: auto; height: auto; max-width: 100vw; max-height: 100dvh; cursor: zoom-out; }
-.lightbox-dialog button { position: fixed; top: 0.75rem; right: 0.75rem; border: 0; border-radius: 999px;
-                          padding: 0.4rem 0.8rem; background: rgb(0 0 0 / 0.6); color: #fff; font: 0.8125rem var(--sans); cursor: pointer; }
+.lightbox-dialog { border: 0; padding: 0; margin: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none;
+                   background: rgb(0 0 0 / 0.9); color: #fff; overflow: hidden; }
+.lightbox-dialog[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.lightbox-dialog::backdrop { background: none; }
+.lightbox-dialog picture { min-height: 0; }
+.lightbox-dialog img { display: block; width: 100%; height: 100%; object-fit: contain; cursor: zoom-out; }
+.lightbox-bar { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.5rem;
+                padding: 0.6rem 1rem calc(0.6rem + env(safe-area-inset-bottom)); font: 0.8125rem/1.4 var(--sans); }
+.lightbox-bar p { flex: 1 0 100%; margin: 0; max-height: 30dvh; overflow-y: auto; overflow-wrap: anywhere; }
+@media (min-width: 36rem) { .lightbox-bar p { flex: 1; } }
+.lightbox-bar button { border: 0; border-radius: 999px; padding: 0.45rem 0.9rem; background: rgb(255 255 255 / 0.18); color: #fff;
+                       font: inherit; cursor: pointer; }
 
 .album .col { margin-bottom: 1rem; }
 

@@ -10,17 +10,18 @@ class TestMosaic < Minitest::Test
     assert_equal (0...cols).to_a.product((0...layout.height).to_a).sort, cells.sort
   end
 
-  def test_every_album_size_is_gapless_and_barely_cropped
+  def test_every_album_size_is_gapless_and_barely_cropped_on_wide_screens = check_every_size(12)
+  def test_every_album_size_is_gapless_and_barely_cropped_on_narrow_screens = check_every_size(6)
+
+  def check_every_size(cols)
     random = Random.new(1)
     (2..25).each do |n|
       ratios = Array.new(n) { RATIOS.sample(random:) }
-      [12, 6].each do |cols|
-        layout = Mosaic.arrange(ratios, cols:, large: Mosaic.default_large(n))
-        assert_equal n, layout.tiles.size
-        assert_gapless layout, cols
-        assert layout.tiles.all? { _1.w >= 2 }
-        ratios.zip(layout.tiles) { |r, t| assert_operator Mosaic.shown(r, t), :>=, 0.6 }
-      end
+      layout = Mosaic.arrange(ratios, cols:, large: Mosaic.default_large(n))
+      assert_equal n, layout.tiles.size
+      assert_gapless layout, cols
+      assert layout.tiles.all? { _1.w >= 2 }
+      ratios.zip(layout.tiles) { |r, t| assert_operator Mosaic.shown(r, t), :>=, 0.6 }
     end
   end
 
